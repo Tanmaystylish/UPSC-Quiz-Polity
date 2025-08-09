@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>UPSC Indian Polity Quiz</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; background: #f5f5fa; margin: 0; padding: 0; }
+        .container { max-width: 650px; margin: 30px auto; background: #fff; padding: 2rem; border-radius: 10px; box-shadow: 0 2px 8px #ccc; }
+        h1, h2 { color: #23408e; }
+        button, input[type="submit"] {
+            background: #23408e; color: #fff; border: none; padding: 0.7em 1.5em; border-radius: 6px;
+            cursor: pointer; font-size: 1em; margin-top: 1em;
+        }
+        button:disabled { background: #aaa; }
+        .question { margin-bottom: 1.5em; }
+        .leaderboard-table {
+            width: 100%; border-collapse: collapse; margin-top: 2em;
+        }
+        .leaderboard-table th, .leaderboard-table td {
+            border: 1px solid #ddd; padding: 0.8em; text-align: center;
+        }
+        .leaderboard-table th { background: #23408e; color: #fff; }
+        .user-name { text-transform: capitalize; font-weight: bold; }
+        @media (max-width: 700px) { .container { padding: 1em; } }
+    </style>
+</head>
+<body>
+<div class="container" id="main">
+    <!-- Content rendered by JS -->
+</div>
+<script>
+// --- Quiz Data ---
+const quiz = [
+    {
+        q: "Which part of the Indian Constitution deals with Fundamental Rights?",
+        options: ["Part II", "Part III", "Part IV", "Part V"],
+        answer: 1
+    },
+    {
+        q: "Who is regarded as the 'Father of Indian Constitution'?",
+        options: ["Jawaharlal Nehru", "Mahatma Gandhi", "Dr. B.R. Ambedkar", "Sardar Patel"],
+        answer: 2
+    },
+    {
+        q: "The concept of 'Judicial Review' in the Indian Constitution is borrowed from which country?",
+        options: ["USA", "UK", "Ireland", "Australia"],
+        answer: 0
+    },
+    {
+        q: "Which Article of the Constitution abolishes 'Untouchability'?",
+        options: ["Article 14", "Article 15", "Article 17", "Article 19"],
+        answer: 2
+    },
+    {
+        q: "Who appoints the Chief Election Commissioner of India?",
+        options: ["President", "Prime Minister", "Parliament", "Chief Justice of India"],
+        answer: 0
+    },
+    {
+        q: "Which schedule of the Indian Constitution contains provisions regarding Panchayats?",
+        options: ["7th", "8th", "9th", "11th"],
+        answer: 3
+    },
+    {
+        q: "The 'Directive Principles of State Policy' are contained in which part of the Constitution?",
+        options: ["Part III", "Part IV", "Part V", "Part VI"],
+        answer: 1
+    },
+    {
+        q: "Which amendment made the Right to Education a Fundamental Right?",
+        options: ["42nd", "44th", "86th", "73rd"],
+        answer: 2
+    },
+    {
+        q: "How many members of the Rajya Sabha are nominated by the President?",
+        options: ["12", "2", "10", "15"],
+        answer: 0
+    },
+    {
+        q: "Which Article deals with the amendment procedure of the Constitution?",
+        options: ["Article 352", "Article 368", "Article 370", "Article 356"],
+        answer: 1
+    },
+    {
+        q: "Which constitutional body decides election disputes of President and Vice-President?",
+        options: ["Supreme Court", "Election Commission", "Lok Sabha", "Rajya Sabha"],
+        answer: 0
+    },
+    {
+        q: "Who can remove the Governor of a State from office?",
+        options: ["President", "Prime Minister", "Chief Minister", "Parliament"],
+        answer: 0
+    },
+    {
+        q: "Who was the first woman Governor of an Indian State?",
+        options: ["Sarojini Naidu", "Indira Gandhi", "Pratibha Patil", "Vijaya Lakshmi Pandit"],
+        answer: 0
+    },
+    {
+        q: "Which Article provides for the suspension of fundamental rights during National Emergency?",
+        options: ["Article 19", "Article 32", "Article 359", "Article 370"],
+        answer: 2
+    },
+    {
+        q: "The 73rd Constitutional Amendment Act, 1992 relates to:",
+        options: ["Urban Local Bodies", "Panchayati Raj", "Judicial Review", "Language Policy"],
+        answer: 1
+    }
+];
+
+// --- Helper Functions ---
+function getLocalScores() {
+    return JSON.parse(localStorage.getItem("polityQuizLeaderboard") || "[]");
+}
+function setLocalScores(scores) {
+    localStorage.setItem("polityQuizLeaderboard", JSON.stringify(scores));
+}
+function hasAttemptedQuiz() {
+    return !!localStorage.getItem("polityQuizAttempted");
+}
+function setAttemptedQuiz(name) {
+    localStorage.setItem("polityQuizAttempted", name);
+}
+function capitalize(str) {
+    return (str || "").replace(/\b\w/g, c => c.toUpperCase());
+}
+
+// --- Render Functions ---
+function renderNameInput() {
+    document.getElementById("main").innerHTML = `
+        <h1>UPSC Indian Polity Quiz</h1>
+        <p><strong>Enter your name to start:</strong></p>
+        <form id="nameForm">
+            <input type="text" id="userName" placeholder="Your Name" required style="padding:0.5em;font-size:1em;">
+            <button type="submit">Start Quiz</button>
+        </form>
+    `;
+    document.getElementById("nameForm").onsubmit = e => {
+        e.preventDefault();
+        const name = document.getElementById("userName").value.trim();
+        if (!name) return alert("Please enter your name.");
+        if (hasAttemptedQuiz()) {
+            return renderAlreadyAttempted();
+        }
+        renderQuiz(0, name, []);
+    };
+}
+
+function renderAlreadyAttempted() {
+    const name = localStorage.getItem("polityQuizAttempted");
+    document.getElementById("main").innerHTML = `
+        <h2>Hello, ${capitalize(name)}!</h2>
+        <p>You have already attempted the quiz. You can view the leaderboard below.</p>
+        <button onclick="renderLeaderboard()">View Leaderboard</button>
+    `;
+}
+
+function renderQuiz(qIndex, userName, answers) {
+    if (qIndex >= quiz.length) {
+        return finishQuiz(userName, answers);
+    }
+    const q = quiz[qIndex];
+    let html = `<h2>Question ${qIndex + 1} of ${quiz.length}</h2>
+        <div class="question">
+            <p><strong>${q.q}</strong></p>
+            <form id="quizForm">
+                ${q.options.map((opt, i) =>
+                    `<div><label><input type="radio" name="option" value="${i}" required> ${opt}</label></div>`
+                ).join('')}
+                <button type="submit">Next</button>
+            </form>
+        </div>`;
+    document.getElementById("main").innerHTML = html;
+    document.getElementById("quizForm").onsubmit = e => {
+        e.preventDefault();
+        const selected = document.querySelector('input[name="option"]:checked');
+        if (!selected) return;
+        answers.push(Number(selected.value));
+        renderQuiz(qIndex + 1, userName, answers);
+    };
+}
+
+function finishQuiz(userName, answers) {
+    // Calculate score
+    let score = 0;
+    for (let i = 0; i < quiz.length; i++) {
+        if (answers[i] === quiz[i].answer) score++;
+    }
+    // Save to leaderboard
+    let leaderboard = getLocalScores();
+    leaderboard.push({ name: userName, score: score });
+    setLocalScores(leaderboard);
+    setAttemptedQuiz(userName);
+    document.getElementById("main").innerHTML = `
+        <h2>Quiz Completed!</h2>
+        <p>Thank you, <span class="user-name">${capitalize(userName)}</span>.<br>
+        Your Score: <b>${score} / ${quiz.length}</b></p>
+        <button onclick="renderLeaderboard()">View Leaderboard</button>
+        <p style="margin-top:1.5em"><a href="" onclick="window.location.reload();return false;">Reload to start over (new device/browser required)</a></p>
+    `;
+}
+
+function renderLeaderboard() {
+    let leaderboard = getLocalScores();
+    leaderboard = leaderboard.sort((a, b) => b.score - a.score);
+    let html = `
+        <h2>Leaderboard</h2>
+        <table class="leaderboard-table">
+            <tr><th>Rank</th><th>Name</th><th>Score</th></tr>
+            ${leaderboard.map((entry, i) =>
+                `<tr><td>${i + 1}</td><td class="user-name">${capitalize(entry.name)}</td><td>${entry.score}</td></tr>`
+            ).join("")}
+        </table>
+        <button onclick="window.location.reload()">Restart/Reload</button>
+        <p style="font-size:0.95em;color:#888;margin-top:1em;">Share this link with your friends to take the quiz!<br>
+        <b>Note:</b> Each device/browser can attempt only once.</p>
+    `;
+    document.getElementById("main").innerHTML = html;
+}
+
+// --- Start ---
+window.renderLeaderboard = renderLeaderboard; // Expose for button onclick
+if (hasAttemptedQuiz()) {
+    renderAlreadyAttempted();
+} else {
+    renderNameInput();
+}
+</script>
+</body>
+</html>
